@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PWA Calculator v3</title>
+  <style>
+    :root {
+      --main: #4f46e5;
+      --bg: #eef2ff;
+      --card: #ffffff;
+      --line1: #ef4444;
+      --line2: #3b82f6;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(135deg, #e0e7ff, #f5f5f5);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 10px;
+    }
+    .container {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+    }
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+      color: var(--main);
+    }
+    .input-box {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    input {
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #ccc;
+      font-size: 16px;
+      transition: 0.2s;
+    }
+    input:focus {
+      border-color: var(--main);
+      outline: none;
+      box-shadow: 0 0 5px rgba(79,70,229,0.3);
+    }
+    button {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      background: var(--main);
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.2s;
+      width: 100%;
+    }
+    button:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+    }
+    .result {
+      margin-top: 20px;
+      padding: 14px;
+      border-radius: 12px;
+      background: #f9fafb;
+      border: 1px solid #ddd;
+      font-size: 15px;
+    }
+    .result div {
+      margin: 6px 0;
+      display: flex;
+      justify-content: space-between;
+    }
+    .label {
+      font-weight: bold;
+      color: #555;
+    }
+    .value {
+      font-family: monospace;
+    }
+    .loading {
+      text-align: center;
+      font-size: 14px;
+      color: #666;
+    }
+    .graph-box {
+      margin-top: 20px;
+      padding: 14px;
+      border-radius: 12px;
+      background: #fff;
+      border: 1px solid #ddd;
+    }
+    .graph-title {
+      text-align: center;
+      font-weight: bold;
+      color: #555;
+      margin-bottom: 8px;
+    }
+    canvas {
+      width: 100%;
+      height: auto;
+    }
+    .legend {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-top: 8px;
+      font-size: 13px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .legend-color {
+      width: 14px;
+      height: 3px;
+      border-radius: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>計算エンジン v3</h2>
+    <div class="input-box">
+      <input id="B" type="number" placeholder="B" step="any">
+      <input id="S2" type="number" placeholder="S2" step="any">
+      <input id="S" type="number" placeholder="S" step="any">
+      <input id="R" type="number" placeholder="R" step="any">
+      <input id="r1" type="number" placeholder="r1" step="any">
+      <input id="r2" type="number" placeholder="r2" step="any">
+      <input id="g" type="number" placeholder="g" step="any">
+    </div>
+    
+    <button onclick="calc()">計算する</button>
+    
+    <div class="result" id="resultBox">
+      <div><span class="label">T1</span><span class="value" id="T1">-</span></div>
+      <div><span class="label">T2</span><span class="value" id="T2">-</span></div>
+      <hr>
+      <div><span class="label">O1 = (B-S2)/T1</span><span class="value" id="O1">-</span></div>
+      <div><span class="label">O2 = (B-S2)/T2</span><span class="value" id="O2">-</span></div>
+    </div>
+
+    <div class="graph-box" id="graphBox" style="display:none;">
+      <div class="graph-title">T1/T2 - r1/r2 グラフ</div>
+      <canvas id="graph" width="360" height="240"></canvas>
+      <div class="legend">
+        <div class="legend-item">
+          <div class="legend-color" style="background:var(--line1);"></div>
+          <span>T1ライン</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" style="background:var(--line2);"></div>
+          <span>T2ライン</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbzuvocWXPQN4zP07H30edoZfgx4MATBJJP4I9VkTzmidOnI4kUiMklg7uh27n8jMJyy/exec";
+    
+    async function calc() {
+      const B = Number(document.getElementById("B").value);
+      const S2 = Number(document.getElementById("S2").value);
+      const S = Number(document.getElementById("S").value);
+      const R = Number(document.getElementById("R").value);
+      const r1 = Number(document.getElementById("r1").value);
+      const r2 = Number(document.getElementById("r2").value);
+      const g = Number(document.getElementById("g").value);
+      
+      const box = document.getElementById("resultBox");
+      box.innerHTML = '<div class="loading">GASからT1,T2取得中...</div>';
+      document.getElementById("graphBox").style.display = 'none';
+      
+      try {
+        const res = await fetch(GAS_URL, {
+          method: "POST",
+          body: JSON.stringify({ B, S2, S, R, r1, r2, g })
+        });
+        const data = await res.json();
+        
+        const T1 = Number(data.T1);
+        const T2 = Number(data.T2);
+        
+        if (!T1 || !T2 || T1 === 0 || T2 === 0) {
+          box.innerHTML = '<div class="loading">エラー: GASからT1,T2が取得できませんでした</div>';
+          console.log('GAS response:', data);
+          return;
+        }
+        
+        const O1 = (B - S2) / T1;
+        const O2 = (B - S2) / T2;
+        
+        box.innerHTML = `
+          <div><span class="label">T1</span><span class="value">${T1.toFixed(6)}</span></div>
+          <div><span class="label">T2</span><span class="value">${T2.toFixed(6)}</span></div>
+          <hr>
+          <div><span class="label">O1 = (B-S2)/T1</span><span class="value">${O1.toFixed(6)}</span></div>
+          <div><span class="label">O2 = (B-S2)/T2</span><span class="value">${O2.toFixed(6)}</span></div>
+        `;
+        
+        // グラフ描画
+        drawGraph(T1, T2, r1, r2);
+        document.getElementById("graphBox").style.display = 'block';
+        
+      } catch (e) {
+        box.innerHTML = '<div class="loading">エラー: GAS通信に失敗しました</div>';
+        console.error(e);
+      }
+    }
+    
+    function drawGraph(T1, T2, r1, r2) {
+      const canvas = document.getElementById("graph");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      const padding = 40;
+      
+      // クリア
+      ctx.clearRect(0, 0, w, h);
+      
+      // スケール計算
+      const maxX = Math.max(r1, r2) * 1.1;
+      const maxY = Math.max(T1, T2) * 1.1;
+      const scaleX = (w - padding * 2) / maxX;
+      const scaleY = (h - padding * 2) / maxY;
+      
+      // 座標変換関数
+      const toX = (val) => padding + val * scaleX;
+      const toY = (val) => h - padding - val * scaleY;
+      
+      // 軸を描画
+      ctx.strokeStyle = "#999";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      // Y軸
+      ctx.moveTo(padding, padding);
+      ctx.lineTo(padding, h - padding);
+      // X軸
+      ctx.lineTo(w - padding, h - padding);
+      ctx.stroke();
+      
+      // 軸ラベル
+      ctx.fillStyle = "#555";
+      ctx.font = "12px sans-serif";
+      ctx.fillText("r", w - padding + 5, h - padding + 4);
+      ctx.fillText("T", padding - 15, padding - 5);
+      
+      // 目盛り
+      ctx.fillStyle = "#666";
+      ctx.font = "10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("0", padding, h - padding + 15);
+      ctx.fillText(r1.toFixed(1), toX(r1), h - padding + 15);
+      ctx.fillText(r2.toFixed(1), toX(r2), h - padding + 15);
+      
+      ctx.textAlign = "right";
+      ctx.fillText("0", padding - 5, h - padding + 3);
+      ctx.fillText(T1.toFixed(1), padding - 5, toY(T1) + 3);
+      ctx.fillText(T2.toFixed(1), padding - 5, toY(T2) + 3);
+      
+      // T1の線: (0,T1) → (r1,0)
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(toX(0), toY(T1));
+      ctx.lineTo(toX(r1), toY(0));
+      ctx.stroke();
+      
+      // T2の線: (0,T2) → (r2,0)
+      ctx.strokeStyle = "#3b82f6";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(toX(0), toY(T2));
+      ctx.lineTo(toX(r2), toY(0));
+      ctx.stroke();
+      
+      // 点を描画
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.arc(toX(0), toY(T1), 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(toX(r1), toY(0), 3, 0, Math.PI * 2);
+      ctx.fill();
+      
+      ctx.fillStyle = "#3b82f6";
+      ctx.beginPath();
+      ctx.arc(toX(0), toY(T2), 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(toX(r2), toY(0), 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  </script>
+</body>
+</html>
